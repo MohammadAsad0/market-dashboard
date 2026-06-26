@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Quote, SectorSignal, EarningsEvent, NewsItem, CandleSeries } from '../types';
-import { ALL_SECTORS, INDEX_SYMBOLS, DEFAULT_REFRESH_INTERVAL_MS, STORAGE_KEYS } from '../config/constants';
+import type { Quote, SectorSignal, EarningsEvent, NewsItem, CandleSeries, MacroQuote, NewsSourceStatus } from '../types';
+import { ALL_SECTORS, INDEX_SYMBOLS, DEFAULT_REFRESH_INTERVAL_MS, STORAGE_KEYS, MACRO_ASSETS } from '../config/constants';
 import * as finnhub from '../services/finnhub';
+import { fetchAllRssNews } from '../services/rssNews';
+import { fetchNewsApiHeadlines } from '../services/newsApi';
 import { scoreInstrument, aggregateMoodScore } from '../utils/scoring';
 import { readStorage, writeStorage, readRawStorage } from '../services/storage';
 
@@ -10,8 +12,10 @@ export interface MarketSnapshot {
   sectors: SectorSignal[];
   earnings: EarningsEvent[];
   news: NewsItem[];
+  newsSourceStatuses: NewsSourceStatus[];
   watchlistQuotes: Record<string, Quote | null>;
   watchlistCandles: Record<string, CandleSeries>;
+  macro: MacroQuote[];
   moodScore: number;
   lastUpdated: number;
 }
@@ -48,11 +52,24 @@ export function useMarketData({ watchlistSymbols }: UseMarketDataOptions) {
       const sectorSymbols = ALL_SECTORS.map((s) => s.etfSymbol);
       const indexSymbols = Object.values(INDEX_SYMBOLS);
       const watchSymbols = watchlistRef.current;
+      const macroSymbols = MACRO_ASSETS.map((m) => m.symbol);
+      const newsApiKey = readRawStorage(STORAGE_KEYS.newsApiKey, '');
 
-      const [sectorQuotes, indexQuotes, watchQuotes, earnings, news] = await Promise.all([
+      // Fire all fetches in parallel
+      const [
+        sectorQuotes,
+        indexQuotes,
+        watchQuotes,
+        macroQuotesRaw,
+        earnings,
+        finnhubNews,
+        rssResult,
+        newsApiItems,
+      ] = await Promise.all([
         finnhub.getQuotes(sectorSymbols, apiKey),
         finnhub.getQuotes(indexSymbols, apiKey),
         finnhub.getQuotes(watchSymbols, apiKey),
+        finnhub.getQuotes(macroSymbols, apiKey).catch((): Record<string, Quote | null> => ({})),
         finnhub
           .getEarningsCalendar(
             apiKey,
@@ -60,7 +77,9 @@ export function useMarketData({ watchlistSymbols }: UseMarketDataOptions) {
             new Date(Date.now() + 9 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
           )
           .catch(() => []),
-        finnhub.getGeneralNews(apiKey).catch(() => []),
+        finnhub.getGeneralNews(apiKey).catch((): NewsItem[] => []),
+        fetchAllRssNews().catch(() => ({ items: [] as NewsItem[], statuses: [] as NewsSourceStatus[] })),
+        fetchNewsApiHeadlines(newsApiKey).catch((): NewsItem[] => []),
       ]);
 
       // Candles only for watchlist (keeps call volume sane on the free tier)
@@ -76,6 +95,21 @@ export function useMarketData({ watchlistSymbols }: UseMarketDataOptions) {
       );
       const watchlistCandles: Record<string, CandleSeries> = Object.fromEntries(candleEntries);
 
+      // Build macro quotes list
+      const macro: MacroQuote[] = MACRO_ASSETS.flatMap((def) => {
+        const q = macroQuotesRaw[def.symbol];
+        if (!q || q.price === 0) return [];
+        return [{
+          symbol: def.symbol,
+          label: def.label,
+          price: q.price,
+          change: q.change,
+          changePercent: q.changePercent,
+          category: def.category,
+        }];
+      });
+
+      // Sectors
       const sectors: SectorSignal[] = ALL_SECTORS.map((def) => {
         const quote = sectorQuotes[def.etfSymbol] ?? null;
         const { score, signal, rationale } = scoreInstrument(quote, []);
@@ -87,13 +121,50 @@ export function useMarketData({ watchlistSymbols }: UseMarketDataOptions) {
         indexQuotes[INDEX_SYMBOLS.vix] ?? null
       );
 
+      // Merge all news, deduplicate by URL, sort newest-first
+      const allNewsRaw: NewsItem[] = [
+        ...finnhubNews,
+        ...rssResult.items,
+        ...newsApiItems,
+      ];
+      const seenUrls = new Set<string>();
+      const news: NewsItem[] = allNewsRaw
+        .filter((n) => {
+          if (!n.url || seenUrls.has(n.url)) return false;
+          seenUrls.add(n.url);
+          return true;
+        })
+        .sort((a, b) => b.datetime - a.datetime)
+        .slice(0, 100);
+
+      // Build source statuses
+      const newsSourceStatuses: NewsSourceStatus[] = [
+        {
+          sourceId: 'Finnhub',
+          label: 'Finnhub',
+          ok: finnhubNews.length > 0,
+          count: finnhubNews.length,
+        },
+        ...rssResult.statuses,
+        ...(newsApiKey
+          ? [{
+              sourceId: 'NewsAPI',
+              label: 'NewsAPI (Bloomberg/WSJ/FT)',
+              ok: newsApiItems.length > 0,
+              count: newsApiItems.length,
+            }]
+          : []),
+      ];
+
       const next: MarketSnapshot = {
         indices: indexQuotes,
         sectors,
         earnings,
         news,
+        newsSourceStatuses,
         watchlistQuotes: watchQuotes,
         watchlistCandles,
+        macro,
         moodScore,
         lastUpdated: Date.now(),
       };

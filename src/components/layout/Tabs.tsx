@@ -1,12 +1,13 @@
-export type TabId = 'mood' | 'sectors' | 'earnings' | 'watchlist' | 'recommendations' | 'news';
+export type TabId = 'mood' | 'sectors' | 'macro' | 'earnings' | 'watchlist' | 'recommendations' | 'news';
 
 const TABS: { id: TabId; label: string }[] = [
-  { id: 'mood', label: '📊 Market Mood' },
-  { id: 'sectors', label: '🧭 Sectors' },
-  { id: 'earnings', label: '📅 Earnings' },
+  { id: 'mood',            label: '📊 Market Mood'    },
+  { id: 'sectors',         label: '🧭 Sectors'         },
+  { id: 'macro',           label: '🌐 Macro'           },
+  { id: 'earnings',        label: '📅 Earnings'        },
   { id: 'recommendations', label: '🎯 Recommendations' },
-  { id: 'watchlist', label: '⭐ Watchlist' },
-  { id: 'news', label: '📰 News' },
+  { id: 'watchlist',       label: '⭐ Watchlist'       },
+  { id: 'news',            label: '📰 News'            },
 ];
 
 export function Tabs({ active, onChange }: { active: TabId; onChange: (id: TabId) => void }) {

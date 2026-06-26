@@ -74,6 +74,25 @@ export interface NewsItem {
   datetime: number; // unix seconds
   symbol?: string;
   sentiment?: 'bullish' | 'bearish' | 'neutral';
+  thumbnail?: string;
+}
+
+export interface NewsSourceStatus {
+  sourceId: string;
+  label: string;
+  ok: boolean;
+  count: number;
+  error?: string;
+}
+
+/** Commodity or major index macro quote */
+export interface MacroQuote {
+  symbol: string;
+  label: string;
+  price: number;
+  change: number;
+  changePercent: number;
+  category: 'commodity' | 'crypto' | 'forex';
 }
 
 export interface MoodReading {

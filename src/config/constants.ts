@@ -59,11 +59,41 @@ export const DEFAULT_WATCHLIST: { symbol: string; name: string; country: 'US' | 
 ];
 
 // ----------------------------------------------------------------------------
+// Macro asset definitions — commodities, crypto, forex
+// These all use Finnhub's /quote endpoint (free tier), represented by ETFs
+// or Finnhub's forex/crypto symbol format.
+// ----------------------------------------------------------------------------
+export interface MacroDef {
+  symbol: string;
+  label: string;
+  category: 'commodity' | 'crypto' | 'forex';
+}
+
+export const MACRO_ASSETS: MacroDef[] = [
+  // Commodities — proxied via US ETFs
+  { symbol: 'GLD',   label: 'Gold',        category: 'commodity' },
+  { symbol: 'SLV',   label: 'Silver',      category: 'commodity' },
+  { symbol: 'USO',   label: 'Oil (WTI)',   category: 'commodity' },
+  { symbol: 'UNG',   label: 'Nat. Gas',    category: 'commodity' },
+  { symbol: 'WEAT',  label: 'Wheat',       category: 'commodity' },
+  // Crypto ETFs (traded on US exchanges, accessible via Finnhub free tier)
+  { symbol: 'IBIT',  label: 'Bitcoin',     category: 'crypto'    },
+  { symbol: 'ETHA',  label: 'Ethereum',    category: 'crypto'    },
+  // Forex — Finnhub OANDA format; returned as rates vs USD baseline
+  { symbol: 'OANDA:EUR_USD', label: 'EUR/USD', category: 'forex' },
+  { symbol: 'OANDA:GBP_USD', label: 'GBP/USD', category: 'forex' },
+  { symbol: 'OANDA:USD_CAD', label: 'USD/CAD', category: 'forex' },
+  { symbol: 'OANDA:USD_JPY', label: 'USD/JPY', category: 'forex' },
+  { symbol: 'OANDA:AUD_USD', label: 'AUD/USD', category: 'forex' },
+];
+
+// ----------------------------------------------------------------------------
 // Local storage keys
 // ----------------------------------------------------------------------------
 export const STORAGE_KEYS = {
   finnhubKey: 'mdc:finnhubKey',
   anthropicKey: 'mdc:anthropicKey',
+  newsApiKey: 'mdc:newsApiKey',
   aiAnalystEnabled: 'mdc:aiAnalystEnabled',
   watchlist: 'mdc:watchlist',
   autoRefresh: 'mdc:autoRefresh',

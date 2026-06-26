@@ -9,6 +9,7 @@ import { EarningsCalendar } from './components/earnings/EarningsCalendar';
 import { NewsFeed } from './components/news/NewsFeed';
 import { Watchlist } from './components/watchlist/Watchlist';
 import { RecommendationsPanel } from './components/recommendations/RecommendationsPanel';
+import { MacroPanel } from './components/macro/MacroPanel';
 import { AIAnalyst } from './components/analyst/AIAnalyst';
 import { useMarketData } from './hooks/useMarketData';
 import { useWatchlist } from './hooks/useWatchlist';
@@ -42,9 +43,14 @@ function App() {
       <main className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
         {!hasFinnhubKey && (
           <div className="rounded-xl border border-amber-700/50 bg-amber-500/10 p-4 text-sm text-amber-300">
-            <strong className="font-medium">Welcome!</strong> Add a free Finnhub API key in Settings (top right) to
-            start pulling live market data. It takes under a minute and the dashboard works fully offline-friendly
-            after that — no chat prompts, no tokens, just click "Update now".
+            <strong className="font-medium">Welcome!</strong> Add a free{' '}
+            <a href="https://finnhub.io/register" target="_blank" rel="noopener noreferrer" className="underline">
+              Finnhub API key
+            </a>{' '}
+            in Settings (top right) to start pulling live data. For Bloomberg / WSJ / FT headlines also add a free{' '}
+            <a href="https://newsapi.org/register" target="_blank" rel="noopener noreferrer" className="underline">
+              NewsAPI key
+            </a>.
           </div>
         )}
 
@@ -52,6 +58,7 @@ function App() {
           <div className="rounded-xl border border-red-800/50 bg-red-500/10 p-3 text-sm text-red-300">{error}</div>
         )}
 
+        {/* ── Market Mood ── */}
         {tab === 'mood' && snapshot && (
           <>
             <MoodPanel moodScore={snapshot.moodScore} indices={snapshot.indices} />
@@ -64,19 +71,27 @@ function App() {
         )}
         {tab === 'mood' && !snapshot && <EmptyState />}
 
+        {/* ── Sectors ── */}
         {tab === 'sectors' && snapshot && <SectorGrid sectors={snapshot.sectors} />}
         {tab === 'sectors' && !snapshot && <EmptyState />}
 
+        {/* ── Macro ── */}
+        {tab === 'macro' && <MacroPanel macro={snapshot?.macro ?? []} />}
+
+        {/* ── Earnings ── */}
         {tab === 'earnings' && <EarningsCalendar earnings={snapshot?.earnings ?? []} />}
 
+        {/* ── Recommendations ── */}
         {tab === 'recommendations' && (
           <RecommendationsPanel
             items={watchlist.items}
             quotes={snapshot?.watchlistQuotes ?? {}}
             candles={snapshot?.watchlistCandles ?? {}}
+            news={snapshot?.news ?? []}
           />
         )}
 
+        {/* ── Watchlist ── */}
         {tab === 'watchlist' && (
           <Watchlist
             items={watchlist.items}
@@ -87,7 +102,14 @@ function App() {
           />
         )}
 
-        {tab === 'news' && <NewsFeed news={snapshot?.news ?? []} />}
+        {/* ── News ── */}
+        {tab === 'news' && (
+          <NewsFeed
+            news={snapshot?.news ?? []}
+            statuses={snapshot?.newsSourceStatuses ?? []}
+            isLoading={isRefreshing}
+          />
+        )}
       </main>
 
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
